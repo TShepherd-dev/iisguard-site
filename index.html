@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IISGuard &mdash; Passive Monitoring &amp; Hygiene Auditing for IIS</title>
+    <meta name="description" content="IISGuard is a self-contained Windows Service that monitors IIS sites, audits configuration hygiene, detects file changes, and delivers real-time alerts. Built for Windows Server 2022/2025.">
+    <style>
+        :root {
+            --navy: #0f1923;
+            --blue: #1a56db;
+            --blue-light: #3b82f6;
+            --slate: #475569;
+            --slate-light: #94a3b8;
+            --white: #ffffff;
+            --off-white: #f8fafc;
+            --gray-50: #f1f5f9;
+            --gray-100: #e2e8f0;
+            --gray-200: #cbd5e1;
+            --gray-700: #334155;
+            --gray-800: #1e293b;
+            --gray-900: #0f172a;
+            --green: #16a34a;
+            --amber: #d97706;
+            --red: #dc2626;
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: var(--gray-800);
+            line-height: 1.6;
+            background: var(--white);
+        }
+
+        /* Navigation */
+        .nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 25, 35, 0.95);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .nav-inner {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .nav-brand {
+            color: var(--white);
+            font-size: 1.25rem;
+            font-weight: 700;
+            text-decoration: none;
+            letter-spacing: -0.02em;
+        }
+        .nav-brand span { color: var(--blue-light); }
+        .nav-links { display: flex; gap: 2rem; }
+        .nav-links a {
+            color: var(--slate-light);
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: color 0.15s;
+        }
+        .nav-links a:hover { color: var(--white); }
+
+        /* Hero */
+        .hero {
+            background: var(--navy);
+            color: var(--white);
+            padding: 8rem 1.5rem 5rem;
+            text-align: center;
+        }
+        .hero-inner { max-width: 800px; margin: 0 auto; }
+        .hero h1 {
+            font-size: clamp(2rem, 5vw, 3.25rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+            margin-bottom: 1.5rem;
+        }
+        .hero h1 span { color: var(--blue-light); }
+        .hero p {
+            font-size: 1.15rem;
+            color: var(--slate-light);
+            max-width: 600px;
+            margin: 0 auto 2.5rem;
+        }
+        .hero-buttons { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.75rem 1.75rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.15s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: var(--blue);
+            color: var(--white);
+        }
+        .btn-primary:hover { background: var(--blue-light); transform: translateY(-1px); }
+        .btn-secondary {
+            background: transparent;
+            color: var(--white);
+            border: 1px solid var(--slate);
+        }
+        .btn-secondary:hover { border-color: var(--slate-light); background: rgba(255,255,255,0.05); }
+
+        /* Sections */
+        .section { padding: 5rem 1.5rem; }
+        .section-alt { background: var(--gray-50); }
+        .section-inner { max-width: 1100px; margin: 0 auto; }
+        .section-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.02em;
+            color: var(--gray-900);
+        }
+        .section-subtitle {
+            text-align: center;
+            color: var(--slate);
+            max-width: 600px;
+            margin: 0 auto 3rem;
+        }
+
+        /* Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        .feature-card {
+            background: var(--white);
+            border: 1px solid var(--gray-100);
+            border-radius: 12px;
+            padding: 2rem;
+            transition: all 0.2s;
+        }
+        .feature-card:hover {
+            border-color: var(--blue-light);
+            box-shadow: 0 4px 20px rgba(26, 86, 219, 0.08);
+        }
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .icon-blue { background: #dbeafe; color: var(--blue); }
+        .icon-green { background: #dcfce7; color: var(--green); }
+        .icon-amber { background: #fef3c7; color: var(--amber); }
+        .icon-red { background: #fee2e2; color: var(--red); }
+        .feature-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--gray-900);
+        }
+        .feature-card p {
+            font-size: 0.9rem;
+            color: var(--slate);
+            line-height: 1.6;
+        }
+
+        /* How It Works */
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 2rem;
+            text-align: center;
+        }
+        .step-num {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--blue);
+            color: var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0 auto 1rem;
+        }
+        .steps h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--gray-900);
+        }
+        .steps p {
+            font-size: 0.9rem;
+            color: var(--slate);
+        }
+
+        /* CLI Preview */
+        .cli-preview {
+            background: var(--gray-900);
+            border-radius: 12px;
+            overflow: hidden;
+            max-width: 650px;
+            margin: 0 auto;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        }
+        .cli-header {
+            background: var(--gray-800);
+            padding: 0.75rem 1.25rem;
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        .cli-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .cli-dot-red { background: #ef4444; }
+        .cli-dot-yellow { background: #eab308; }
+        .cli-dot-green { background: #22c55e; }
+        .cli-body {
+            padding: 1.25rem;
+            font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+            line-height: 1.7;
+            color: var(--slate-light);
+            overflow-x: auto;
+        }
+        .cli-body .prompt { color: var(--green); }
+        .cli-body .cmd { color: var(--white); }
+        .cli-body .output { color: var(--slate-light); }
+        .cli-body .highlight { color: var(--blue-light); }
+
+        /* Audience */
+        .audience-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+        .audience-card {
+            background: var(--white);
+            border: 1px solid var(--gray-100);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+        }
+        .audience-card .emoji { font-size: 2.5rem; margin-bottom: 1rem; }
+        .audience-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--gray-900);
+        }
+        .audience-card p {
+            font-size: 0.9rem;
+            color: var(--slate);
+        }
+
+        /* Pricing */
+        .pricing-note {
+            max-width: 600px;
+            margin: 0 auto;
+            text-align: center;
+            padding: 2.5rem;
+            background: var(--white);
+            border: 2px solid var(--blue);
+            border-radius: 12px;
+        }
+        .pricing-note h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--gray-900);
+            margin-bottom: 0.75rem;
+        }
+        .pricing-note p {
+            color: var(--slate);
+            font-size: 0.95rem;
+            margin-bottom: 1.25rem;
+        }
+
+        /* Footer */
+        .footer {
+            background: var(--navy);
+            color: var(--slate-light);
+            padding: 3rem 1.5rem;
+            text-align: center;
+        }
+        .footer a {
+            color: var(--blue-light);
+            text-decoration: none;
+        }
+        .footer a:hover { text-decoration: underline; }
+        .footer-inner { max-width: 800px; margin: 0 auto; }
+        .footer-links { display: flex; gap: 2rem; justify-content: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .footer-links a {
+            color: var(--slate-light);
+            font-size: 0.875rem;
+            text-decoration: none;
+        }
+        .footer-links a:hover { color: var(--white); }
+        .footer-copy { font-size: 0.8rem; color: var(--slate); }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .nav-links { display: none; }
+            .hero { padding: 7rem 1rem 3rem; }
+            .section { padding: 3rem 1rem; }
+            .features-grid { grid-template-columns: 1fr; }
+            .steps { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-inner">
+            <a href="#" class="nav-brand">IIS<span>Guard</span></a>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#how-it-works">How It Works</a>
+                <a href="#cli">CLI</a>
+                <a href="#audience">Who It's For</a>
+                <a href="#pricing">Pricing</a>
+                <a href="https://github.com/TShepherd-dev/IISGuard">GitHub</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-inner">
+            <h1>Passive Monitoring &amp; Hygiene Auditing for <span>IIS</span></h1>
+            <p>A self-contained Windows Service that discovers your IIS sites, audits configuration risks, detects unauthorized file changes, correlates incidents, and delivers real-time alerts &mdash; all without touching your web roots.</p>
+            <div class="hero-buttons">
+                <a href="https://github.com/TShepherd-dev/IISGuard" class="btn btn-primary">View on GitHub</a>
+                <a href="#features" class="btn btn-secondary">See Features</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+        <div class="section-inner">
+            <h2 class="section-title">What IISGuard Does</h2>
+            <p class="section-subtitle">Everything you need to keep an eye on your IIS servers &mdash; passive, safe, and always watching.</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon icon-blue">&#128269;</div>
+                    <h3>IIS Discovery</h3>
+                    <p>Auto-discovers all sites, apps, virtual directories, physical paths, and app-pool identities &mdash; started and stopped. Refreshes every 15 minutes.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-amber">&#9888;</div>
+                    <h3>Hygiene Auditing</h3>
+                    <p>Detectors hardcoded machineKeys, weak crypto (SHA1/3DES), debug compilation, risky NTFS ACLs, and UNC path risks. Findings deduplicated and persisted.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-red">&#128196;</div>
+                    <h3>File Integrity Monitoring</h3>
+                    <p>Watches for changes to high-risk file types (.aspx, .dll, .config, etc.) with SHA-256 hashing, baseline comparison, and 5-minute reconciliation sweeps. No destructive actions.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-green">&#128203;</div>
+                    <h3>W3C Log Tailing</h3>
+                    <p>Tails IIS W3C logs with checkpointed resume, rollover handling, and request correlation &mdash; attaches matching source IPs, user agents, and methods to every incident.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-blue">&#128276;</div>
+                    <h3>Event Log Watching</h3>
+                    <p>Monitors Windows Event Log for security and health signals: ASP.NET 1309 errors, WAS app-pool crashes (5002/5011/5059/5186) with deduplication.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-amber">&#128232;</div>
+                    <h3>Real-time Alerts &amp; Morning Briefing</h3>
+                    <p>Instant alerts to Teams, Slack, Discord, or SMTP email. Scheduled daily briefing digest covering incidents, hygiene findings, and service health.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-green">&#128736;</div>
+                    <h3>Hardened Installation</h3>
+                    <p>PowerShell install script registers the service, applies least-privilege ACLs, configures firewall rules, and supports gMSA, LocalSystem, or custom identities.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon icon-red">&#128272;</div>
+                    <h3>Secure by Default</h3>
+                    <p>DPAPI-protected secrets, no plaintext in service mode, strict config validation, fail-loud on errors. Runs as a dedicated gMSA. Never modifies web roots.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section section-alt" id="how-it-works">
+        <div class="section-inner">
+            <h2 class="section-title">How It Works</h2>
+            <p class="section-subtitle">Install once, configure minimally, and let it run.</p>
+            <div class="steps">
+                <div>
+                    <div class="step-num">1</div>
+                    <h3>Install</h3>
+                    <p>Run the PowerShell install script. Creates the service, hardens ACLs, configures firewall rules.</p>
+                </div>
+                <div>
+                    <div class="step-num">2</div>
+                    <h3>Discover</h3>
+                    <p>IISGuard enumerates all sites, paths, and app-pools on startup. Baselines current file state.</p>
+                </div>
+                <div>
+                    <div class="step-num">3</div>
+                    <h3>Monitor</h3>
+                    <p>Passively watches files, tails logs, watches Event Log, audits hygiene. Zero impact on web apps.</p>
+                </div>
+                <div>
+                    <div class="step-num">4</div>
+                    <h3>Alert</h3>
+                    <p>Correlates signals into incidents. Sends real-time alerts for high-severity events. Morning briefing at your chosen time.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CLI Preview -->
+    <section class="section" id="cli">
+        <div class="section-inner">
+            <h2 class="section-title">Command-Line Interface</h2>
+            <p class="section-subtitle">Simple, read-only ops commands for day-to-day management.</p>
+            <div class="cli-preview">
+                <div class="cli-header">
+                    <div class="cli-dot cli-dot-red"></div>
+                    <div class="cli-dot cli-dot-yellow"></div>
+                    <div class="cli-dot cli-dot-green"></div>
+                </div>
+                <div class="cli-body">
+<span class="prompt">PS&gt; </span><span class="cmd">iisguard.exe status</span>
+<span class="output">Service: Running (uptime 2d 14h 32m)</span>
+<span class="output">Sites discovered: 4 (3 started, 1 stopped)</span>
+<span class="output">Hygiene findings: 2 open, 5 resolved</span>
+<span class="output">Incidents (24h): 1 file change, 0 event log</span>
+<span class="output">Last briefing: Today 07:00 (sent)</span>
+
+<span class="prompt">PS&gt; </span><span class="cmd">iisguard.exe check-config</span>
+<span class="output">Config: OK &mdash; 0 warnings, 0 errors</span>
+
+<span class="prompt">PS&gt; </span><span class="cmd">iisguard.exe baseline</span>
+<span class="output">Baseline seeded: 847 files across 3 sites</span>
+
+<span class="prompt">PS&gt; </span><span class="cmd">iisguard.exe protect-secret</span>
+<span class="output">Enter secret: ********</span>
+<span class="highlight">dpapi:v1:m:AQAAANCMnd8BFdERjHoAwE...</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Audience -->
+    <section class="section section-alt" id="audience">
+        <div class="section-inner">
+            <h2 class="section-title">Who It's For</h2>
+            <p class="section-subtitle">Built for small to mid-size Windows environments where IIS matters.</p>
+            <div class="audience-grid">
+                <div class="audience-card">
+                    <div class="emoji">&#127970;</div>
+                    <h3>Small Business IT</h3>
+                    <p>2&ndash;10 Windows servers running IIS. You need visibility without the enterprise complexity or cost.</p>
+                </div>
+                <div class="audience-card">
+                    <div class="emoji">&#128187;</div>
+                    <h3>Hosting Providers</h3>
+                    <p>Manage shared IIS infrastructure. Detect unauthorized file changes and hygiene issues across client sites.</p>
+                </div>
+                <div class="audience-card">
+                    <div class="emoji">&#128737;</div>
+                    <h3>Compliance-Conscious Teams</h3>
+                    <p>Need file integrity monitoring, configuration auditing, and alert trails without buying a SIEM.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="section" id="pricing">
+        <div class="section-inner">
+            <h2 class="section-title">Pricing</h2>
+            <p class="section-subtitle">Simple, one-time purchase. No subscriptions.</p>
+            <div class="pricing-note">
+                <h3>Perpetual License</h3>
+                <p>Pay once, use forever. Includes all current features and future minor updates. Major version upgrades available at a discounted rate.</p>
+                <a href="https://github.com/TShepherd-dev/IISGuard" class="btn btn-primary">Get Started on GitHub</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-inner">
+            <div class="footer-links">
+                <a href="https://github.com/TShepherd-dev/IISGuard">GitHub Repository</a>
+                <a href="https://github.com/TShepherd-dev/IISGuard/blob/master/README.md">Documentation</a>
+                <a href="https://github.com/TShepherd-dev/IISGuard/blob/master/LICENSE.md">License</a>
+                <a href="specs/">Technical Specs</a>
+            </div>
+            <p class="footer-copy">Copyright &copy; 2026 IISGuard. All rights reserved.</p>
+        </div>
+    </footer>
+
+</body>
+</html>
